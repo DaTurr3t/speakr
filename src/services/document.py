@@ -67,12 +67,27 @@ def _new_pdf(title):
     return pdf
 
 
+def _pdf_output(pdf):
+    """The PDF as bytes, with the page size written on every page.
+
+    fpdf2 writes the size (MediaBox) only once, on the page tree, for the
+    pages to inherit. Tools that rewrite the PDF can drop that inherited
+    value; Certifaction does when a transcript is sent for signing, and
+    viewers then show the A4 pages as US Letter with the top cut off,
+    title included. fpdf2 keeps a MediaBox that is already set on a page.
+    """
+    for page in pdf.pages.values():
+        width, height = page.dimensions()
+        page.media_box = f'[0 0 {width:.2f} {height:.2f}]'
+    return bytes(pdf.output())
+
+
 def render_text_to_pdf(title, body):
     """An A4 PDF of body (plain text, line breaks kept) under a bold title, as bytes."""
     pdf = _new_pdf(title)
     pdf.set_font(_PDF_FONT_FAMILY, '', 10)
     pdf.multi_cell(0, 5, _pdf_text(body), align='L', new_x='LMARGIN', new_y='NEXT')
-    return bytes(pdf.output())
+    return _pdf_output(pdf)
 
 
 def render_turns_to_pdf(title, turns, header=None):
@@ -108,7 +123,7 @@ def render_turns_to_pdf(title, turns, header=None):
         pdf.ln(1)
         pdf.set_font(_PDF_FONT_FAMILY, '', 10)
         pdf.multi_cell(0, 5, _pdf_text('\n'.join(lines)), align='L', new_x='LMARGIN', new_y='NEXT')
-    return bytes(pdf.output())
+    return _pdf_output(pdf)
 
 # One font for all text in the Word downloads. Arial covers Latin, Cyrillic
 # and, through Word's font fallback, CJK text; it is also the east-Asia font.

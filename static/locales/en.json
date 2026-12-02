@@ -3848,6 +3848,8 @@
       "share_with_self": "Cannot share a recording with yourself",
       "shares_view_denied": "You do not have permission to view shares for this recording",
       "sharing_https_required": "Sharing works only over HTTPS.",
+      "signing_emails_invalid": "Enter between 1 and {{max}} valid email addresses",
+      "signing_failed": "Couldn't start the signing process",
       "slice_reassembly_failed": "Server could not reassemble the uploaded slices",
       "slice_size_mismatch": "Uploaded slices do not add up to the declared file size",
       "snippet_extraction_failed": "Couldn't extract audio snippet",
@@ -4386,6 +4388,17 @@
     "uploaded": "uploaded {{date}}",
     "uploadedLabel": "Uploaded",
     "uploadedOn": "Uploaded {{date}}"
+  },
+  "signing": {
+    "download": "Download",
+    "emailsHint": "Separate addresses with commas or line breaks. Signatures are requested in the order given.",
+    "emailsLabel": "Email addresses of the signers",
+    "failed": "Couldn't start the signing process",
+    "invalidEmails": "Enter between 1 and {{max}} valid email addresses",
+    "start": "Start",
+    "startProcess": "Start signing process",
+    "started": "Signing process started: {{count}} signature request(s) sent",
+    "title": "Start signing process"
   },
   "signOut": {
     "localCopiesTitle": "Delete the copies in this browser?",

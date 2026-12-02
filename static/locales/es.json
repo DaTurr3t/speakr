@@ -3848,6 +3848,8 @@
       "share_with_self": "No puede compartir una grabación consigo mismo",
       "shares_view_denied": "No tiene permiso para ver los elementos compartidos de esta grabación",
       "sharing_https_required": "Compartir solo funciona con HTTPS.",
+      "signing_emails_invalid": "Introduce entre 1 y {{max}} direcciones de correo válidas",
+      "signing_failed": "No se pudo iniciar el proceso de firma",
       "slice_reassembly_failed": "El servidor no pudo volver a ensamblar las partes subidas",
       "slice_size_mismatch": "Las partes subidas no suman el tamaño de archivo declarado",
       "snippet_extraction_failed": "No se pudo extraer el fragmento de audio",
@@ -4386,6 +4388,17 @@
     "uploaded": "subida {{date}}",
     "uploadedLabel": "Subida",
     "uploadedOn": "Subida {{date}}"
+  },
+  "signing": {
+    "download": "Descargar",
+    "emailsHint": "Separa las direcciones con comas o saltos de línea. Las firmas se solicitan en el orden indicado.",
+    "emailsLabel": "Correos electrónicos de los firmantes",
+    "failed": "No se pudo iniciar el proceso de firma",
+    "invalidEmails": "Introduce entre 1 y {{max}} direcciones de correo válidas",
+    "start": "Iniciar",
+    "startProcess": "Iniciar proceso de firma",
+    "started": "Proceso de firma iniciado: {{count}} solicitud(es) de firma enviada(s)",
+    "title": "Iniciar proceso de firma"
   },
   "signOut": {
     "localCopiesTitle": "¿Eliminar las copias de este navegador?",

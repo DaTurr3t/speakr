@@ -259,7 +259,100 @@ def download_transcript_with_template(recording_id):
         current_app.logger.error(f"Error downloading transcript: {e}")
         return jsonify(api_error('transcript_download_failed')), 500
 
+# At most this many signers per signing process
+MAX_SIGNERS = 20
+_SIGNER_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
+
+def _transcript_pdf(recording, source_transcription, template, raw):
+    """The transcript as PDF bytes, laid out as in the PDF download."""
+    title = recording.title or 'Transcript'
+    segments = parse_segments(source_transcription)
+    if segments is None:
+        return render_text_to_pdf(title, source_transcription)
+    if raw:
+        line_format, header = '{{text}}', None
+    elif template:
+        line_format, header = template.template, template.header
+    else:
+        line_format, header = BASIC_TEMPLATE_FORMAT, None
+    return render_turns_to_pdf(title, speaker_turns(segments, line_format), header)
+
+
+@recordings_bp.route('/recording/<int:recording_id>/sign', methods=['POST'])
+@login_required
+@audit.access('recording.downloaded', details={'part': 'transcript', 'format': 'pdf'})
+def start_signing_process(recording_id):
+    """Start a Certifaction signing process for the transcript as PDF.
+
+    JSON body:
+        emails       list of email addresses to request signatures from, in signing order (required)
+        template_id  transcript template (optional, default template otherwise)
+        translation  use the translated transcript when there is one (optional)
+        raw          transcript without a template (optional)
+
+    Creates an empty signing process, uploads the PDF with the request for the
+    first address and attaches a request for each further address.
+    """
+    from src.services.certifaction import CertifactionError, start_signing_process as certifaction_sign
+
+    data, error = json_object_body()
+    if error:
+        return error
+    flags, error = flag_fields(data, ('translation', 'raw'))
+    if error:
+        return error
+
+    emails = data.get('emails')
+    if not isinstance(emails, list) or not emails or len(emails) > MAX_SIGNERS:
+        return jsonify(api_error('signing_emails_invalid', max=MAX_SIGNERS)), 400
+    cleaned = []
+    for email in emails:
+        if not isinstance(email, str) or not _SIGNER_EMAIL_RE.match(email.strip()):
+            return jsonify(api_error('signing_emails_invalid', max=MAX_SIGNERS)), 400
+        email = email.strip()
+        if email.lower() not in (e.lower() for e in cleaned):
+            cleaned.append(email)
+
+    template_id = data.get('template_id')
+    if template_id is not None and not is_db_id(template_id):
+        return jsonify(api_error('invalid_integer_value')), 400
+
+    try:
+        recording = db.session.get(Recording, recording_id)
+        if not recording or not has_recording_access(recording, current_user):
+            return jsonify(api_error('recording_not_found')), 404
+
+        source_transcription = recording.transcription
+        if flags.get('translation') and recording.transcription_translation:
+            source_transcription = recording.transcription_translation
+        if not source_transcription:
+            return jsonify(api_error('no_transcription_for_recording')), 400
+
+        if template_id is not None:
+            template = TranscriptTemplate.query.filter_by(id=template_id, user_id=current_user.id).first()
+        else:
+            template = TranscriptTemplate.query.filter_by(user_id=current_user.id, is_default=True).first()
+
+        pdf_bytes = _transcript_pdf(recording, source_transcription, template, flags.get('raw', False))
+    except Exception as e:
+        current_app.logger.error(f"Error generating transcript PDF for signing: {e}")
+        return jsonify(api_error('transcript_download_failed')), 500
+
+    title = recording.title or 'Transcript'
+    filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', f'{title}.pdf')
+    filename = re.sub(r'\s+', ' ', filename).strip() or f'transcript-{recording_id}.pdf'
+    try:
+        result = certifaction_sign(title, pdf_bytes, filename, cleaned)
+    except CertifactionError as e:
+        current_app.logger.error(f"Certifaction signing process for recording {recording_id} failed: {e}")
+        return jsonify(api_error('signing_failed')), 502
+
+    return jsonify({
+        'success': True,
+        'signing_process_id': result['signing_process_id'],
+        'requests': [{'email': email, 'request_url': url} for email, url in result['request_urls'].items()],
+    })
 
 
 @recordings_bp.route('/recording/<int:recording_id>/download/summary')

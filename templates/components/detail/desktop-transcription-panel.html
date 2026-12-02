@@ -83,12 +83,29 @@
                                     :class="['px-2.5 py-1 text-xs transition-colors border-l border-[var(--border-primary)]', transcriptDownloadFormat === 'pdf' ? 'bg-[var(--bg-button)] text-[var(--text-button)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]']">PDF</button>
                         </div>
                     </div>
-                    <button @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
+                    <!-- PDF: plain download, or start a Certifaction signing process -->
+                    <template v-if="transcriptDownloadFormat === 'pdf'">
+                        <button @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
+                                data-download-pdf
+                                class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2">
+                            <i class="fas fa-download text-[var(--text-accent)] text-[10px]"></i>
+                            <span v-text="t('signing.download')" data-i18n="signing.download"></span>
+                        </button>
+                        <button @click="openSigningModal(); showDownloadMenu = false"
+                                data-start-signing
+                                class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2 border-t border-[var(--border-primary)]">
+                            <i class="fas fa-file-signature text-[var(--text-accent)] text-[10px]"></i>
+                            <span v-text="t('signing.startProcess')" data-i18n="signing.startProcess"></span>
+                        </button>
+                    </template>
+                    <button v-else
+                            @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
                             class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2">
                         <i class="fas fa-star text-[var(--text-accent)] text-[10px]"></i>
                         <span v-text="t('transcriptTemplates.downloadDefault')" data-i18n="transcriptTemplates.downloadDefault"></span>
                     </button>
-                    <button @click="showTemplateSelector(); showDownloadMenu = false"
+                    <button v-if="transcriptDownloadFormat !== 'pdf'"
+                            @click="showTemplateSelector(); showDownloadMenu = false"
                             class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2 border-t border-[var(--border-primary)]">
                         <i class="fas fa-list text-[var(--text-muted)] text-[10px]"></i>
                         <span v-text="t('transcriptTemplates.chooseTemplate')" data-i18n="transcriptTemplates.chooseTemplate"></span>
@@ -287,6 +304,34 @@
             <div class="modal-footer">
                 <button class="btn btn--ghost" @click="showTranslationModal = false" v-text="t('common.cancel')" data-i18n="common.cancel"></button>
                 <button class="btn btn--primary" @click="generateTranslation(translationTargetLanguage)" :disabled="translationJobActive" v-text="t('translation.generate')" data-i18n="translation.generate"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Certifaction signing process modal: the transcript PDF is sent to the
+         addresses entered, which are asked to sign in the order given. -->
+    <div v-if="showSigningModal" class="modal-overlay" @click.self="!signingInProgress && (showSigningModal = false)">
+        <div class="modal-panel modal-panel--sm">
+            <div class="modal-header">
+                <h3 class="modal-title" v-text="t('signing.title')" data-i18n="signing.title"></h3>
+                <button class="modal-close" @click="showSigningModal = false" :disabled="signingInProgress"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <label for="signing-emails" class="block text-sm mb-2" v-text="t('signing.emailsLabel')" data-i18n="signing.emailsLabel"></label>
+                <textarea id="signing-emails"
+                          v-model="signingEmailsInput"
+                          rows="4"
+                          :disabled="signingInProgress"
+                          placeholder="name@example.com"
+                          class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]"></textarea>
+                <p class="text-xs text-[var(--text-muted)] mt-2" v-text="t('signing.emailsHint')" data-i18n="signing.emailsHint"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn--ghost" @click="showSigningModal = false" :disabled="signingInProgress" v-text="t('common.cancel')" data-i18n="common.cancel"></button>
+                <button class="btn btn--primary" @click="startSigningProcess()" :disabled="signingInProgress || !signingEmailsInput.trim()">
+                    <i v-if="signingInProgress" class="fas fa-spinner fa-spin mr-1"></i>
+                    <span v-text="t('signing.start')" data-i18n="signing.start"></span>
+                </button>
             </div>
         </div>
     </div>

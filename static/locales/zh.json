@@ -3848,6 +3848,8 @@
       "share_with_self": "不能将录音共享给您自己",
       "shares_view_denied": "您没有查看此录音共享的权限",
       "sharing_https_required": "共享仅在 HTTPS 下可用。",
+      "signing_emails_invalid": "请输入 1 到 {{max}} 个有效的电子邮件地址",
+      "signing_failed": "无法启动签署流程",
       "slice_reassembly_failed": "服务器无法重新组合已上传的分片",
       "slice_size_mismatch": "已上传分片的总大小与声明的文件大小不符",
       "snippet_extraction_failed": "无法提取音频片段",
@@ -4386,6 +4388,17 @@
     "uploaded": "上传于 {{date}}",
     "uploadedLabel": "上传时间",
     "uploadedOn": "上传于 {{date}}"
+  },
+  "signing": {
+    "download": "下载",
+    "emailsHint": "用逗号或换行分隔地址。将按给定顺序请求签名。",
+    "emailsLabel": "签署人的电子邮件地址",
+    "failed": "无法启动签署流程",
+    "invalidEmails": "请输入 1 到 {{max}} 个有效的电子邮件地址",
+    "start": "开始",
+    "startProcess": "开始签署流程",
+    "started": "签署流程已启动：已发送 {{count}} 个签名请求",
+    "title": "开始签署流程"
   },
   "signOut": {
     "localCopiesTitle": "删除此浏览器中的副本？",
