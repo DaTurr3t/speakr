@@ -79,6 +79,10 @@ ENABLE_INQUIRE_MODE = os.environ.get('ENABLE_INQUIRE_MODE', 'false').lower() == 
 USE_ASR_ENDPOINT = os.environ.get('USE_ASR_ENDPOINT', 'false').lower() == 'true'
 ENABLE_CHUNKING = os.environ.get('ENABLE_CHUNKING', 'true').lower() == 'true'
 
+# Max. amount of possible signature requests, to prevent spamming of requests
+MAX_SIGNERS = 20
+# Regular expression to verify emails
+_SIGNER_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 def reindex_recording_chunks_async(recording_id):
     """Queue a rebuild of a recording's semantic-search (Inquire) chunks.
@@ -260,10 +264,6 @@ def download_transcript_with_template(recording_id):
     except Exception as e:
         current_app.logger.error(f"Error downloading transcript: {e}")
         return jsonify(api_error('transcript_download_failed')), 500
-
-# At most this many signers per signing process
-MAX_SIGNERS = 20
-_SIGNER_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 
 @recordings_bp.route('/recording/<int:recording_id>/sign', methods=['POST'])
