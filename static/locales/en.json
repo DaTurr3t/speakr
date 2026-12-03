@@ -4394,9 +4394,11 @@
     "emailsLabel": "Email addresses of the signers",
     "failed": "Couldn't start the signing process",
     "invalidEmails": "Enter between 1 and {{max}} valid email addresses",
+    "noTemplate": "No template",
     "start": "Start",
     "startProcess": "Start signing process",
     "started": "Signing process started: {{count}} signature request(s) sent",
+    "templateLabel": "Template",
     "title": "Start signing process"
   },
   "signOut": {

@@ -4394,9 +4394,11 @@
     "emailsLabel": "E-mails dos signatários",
     "failed": "Não foi possível iniciar o processo de assinatura",
     "invalidEmails": "Informe entre 1 e {{max}} endereços de e-mail válidos",
+    "noTemplate": "Sem modelo",
     "start": "Iniciar",
     "startProcess": "Iniciar processo de assinatura",
     "started": "Processo de assinatura iniciado: {{count}} solicitação(ões) de assinatura enviada(s)",
+    "templateLabel": "Modelo",
     "title": "Iniciar processo de assinatura"
   },
   "signOut": {

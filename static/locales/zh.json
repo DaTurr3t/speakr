@@ -4394,9 +4394,11 @@
     "emailsLabel": "签署人的电子邮件地址",
     "failed": "无法启动签署流程",
     "invalidEmails": "请输入 1 到 {{max}} 个有效的电子邮件地址",
+    "noTemplate": "不使用模板",
     "start": "开始",
     "startProcess": "开始签署流程",
     "started": "签署流程已启动：已发送 {{count}} 个签名请求",
+    "templateLabel": "模板",
     "title": "开始签署流程"
   },
   "signOut": {

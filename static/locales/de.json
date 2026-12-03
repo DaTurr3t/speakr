@@ -4394,9 +4394,11 @@
     "emailsLabel": "E-Mail-Adressen der Unterzeichnenden",
     "failed": "Der Signaturprozess konnte nicht gestartet werden",
     "invalidEmails": "Gib zwischen 1 und {{max}} gültige E-Mail-Adressen ein",
+    "noTemplate": "Ohne Vorlage",
     "start": "Starten",
     "startProcess": "Signaturprozess starten",
     "started": "Signaturprozess gestartet: {{count}} Signaturanfrage(n) versendet",
+    "templateLabel": "Vorlage",
     "title": "Signaturprozess starten"
   },
   "signOut": {

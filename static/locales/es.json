@@ -4394,9 +4394,11 @@
     "emailsLabel": "Correos electrónicos de los firmantes",
     "failed": "No se pudo iniciar el proceso de firma",
     "invalidEmails": "Introduce entre 1 y {{max}} direcciones de correo válidas",
+    "noTemplate": "Sin plantilla",
     "start": "Iniciar",
     "startProcess": "Iniciar proceso de firma",
     "started": "Proceso de firma iniciado: {{count}} solicitud(es) de firma enviada(s)",
+    "templateLabel": "Plantilla",
     "title": "Iniciar proceso de firma"
   },
   "signOut": {

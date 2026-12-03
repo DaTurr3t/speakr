@@ -308,6 +308,19 @@
                 <button class="modal-close" @click="showSigningModal = false" :disabled="signingInProgress"><i class="fas fa-times"></i></button>
             </div>
             <div class="modal-body">
+                <!-- Template of the PDF, as in the download; only when the user has templates -->
+                <div v-if="signingTemplates.length" class="mb-4">
+                    <label for="signing-template" class="block text-sm mb-2" v-text="t('signing.templateLabel')" data-i18n="signing.templateLabel"></label>
+                    <select id="signing-template"
+                            v-model="signingTemplateId"
+                            :disabled="signingInProgress"
+                            data-signing-template
+                            class="mt-1 block w-full px-3 py-2 border border-[var(--border-secondary)] rounded-md shadow-sm focus:outline-none focus:ring-[var(--border-focus)] focus:border-[var(--border-focus)] sm:text-sm bg-[var(--bg-input)] text-[var(--text-primary)]">
+                        <option v-for="tmpl in signingTemplates" :key="tmpl.id" :value="String(tmpl.id)"
+                                v-text="tmpl.is_default ? tmpl.name + ' (' + t('transcriptTemplates.default') + ')' : tmpl.name"></option>
+                        <option value="none" v-text="t('signing.noTemplate')"></option>
+                    </select>
+                </div>
                 <label for="signing-emails" class="block text-sm mb-2" v-text="t('signing.emailsLabel')" data-i18n="signing.emailsLabel"></label>
                 <textarea id="signing-emails"
                           v-model="signingEmailsInput"
