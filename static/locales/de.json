@@ -3848,6 +3848,8 @@
       "share_with_self": "Sie können eine Aufnahme nicht mit sich selbst teilen",
       "shares_view_denied": "Sie haben keine Berechtigung, die Freigaben dieser Aufnahme anzuzeigen",
       "sharing_https_required": "Teilen funktioniert nur über HTTPS.",
+      "signing_emails_invalid": "Gib zwischen 1 und {{max}} gültige E-Mail-Adressen ein",
+      "signing_failed": "Der Signaturprozess konnte nicht gestartet werden",
       "slice_reassembly_failed": "Der Server konnte die hochgeladenen Teile nicht wieder zusammensetzen",
       "slice_size_mismatch": "Die hochgeladenen Teile ergeben nicht die angegebene Dateigröße",
       "snippet_extraction_failed": "Audioausschnitt konnte nicht extrahiert werden",
@@ -4386,6 +4388,18 @@
     "uploaded": "hochgeladen {{date}}",
     "uploadedLabel": "Hochgeladen",
     "uploadedOn": "Hochgeladen {{date}}"
+  },
+  "signing": {
+    "emailsHint": "Adressen durch Kommas oder Zeilenumbrüche trennen. Die Signaturen werden in der angegebenen Reihenfolge angefordert.",
+    "emailsLabel": "E-Mail-Adressen der Unterzeichnenden",
+    "failed": "Der Signaturprozess konnte nicht gestartet werden",
+    "invalidEmails": "Gib zwischen 1 und {{max}} gültige E-Mail-Adressen ein",
+    "noTemplate": "Ohne Vorlage",
+    "start": "Starten",
+    "startProcess": "Signaturprozess starten",
+    "started": "Signaturprozess gestartet: {{count}} Signaturanfrage(n) versendet",
+    "templateLabel": "Vorlage",
+    "title": "Signaturprozess starten"
   },
   "signOut": {
     "localCopiesTitle": "Kopien in diesem Browser löschen?",

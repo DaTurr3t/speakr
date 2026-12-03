@@ -1906,6 +1906,103 @@ export function useUI(state, utils, processedTranscription) {
         }
     };
 
+    // --- Certifaction signing process ---
+    // The dialog's state lives here, not in app.modular.js, so the feature
+    // only needs this module and the template.
+    const showSigningModal = ref(false);
+    const signingEmailsInput = ref('');
+    const signingInProgress = ref(false);
+    // Templates offered in the dialog and the one chosen: a template id,
+    // or 'none' for the transcript without a template (raw)
+    const signingTemplates = ref([]);
+    const signingTemplateId = ref('none');
+    watch(() => selectedRecording.value?.id, () => {
+        showSigningModal.value = false;
+    });
+    const SIGNING_EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const MAX_SIGNERS = 20;
+
+    // Addresses from the dialog: separated by commas, semicolons, spaces or
+    // line breaks; duplicates (case-insensitive) dropped, order kept.
+    const parseSigningEmails = (text) => {
+        const seen = new Set();
+        const emails = [];
+        for (const part of (text || '').split(/[\s,;]+/)) {
+            const email = part.trim();
+            if (!email || seen.has(email.toLowerCase())) continue;
+            seen.add(email.toLowerCase());
+            emails.push(email);
+        }
+        return emails;
+    };
+
+    const openSigningModal = async () => {
+        if (!selectedRecording.value || !getDisplayedTranscription()) {
+            showToast(t(viewingTranslation.value ? 'messages.noTranslationToDownload' : 'messages.noTranscriptionToDownload'), 'fa-exclamation-circle');
+            return;
+        }
+        signingEmailsInput.value = '';
+        signingTemplates.value = [];
+        signingTemplateId.value = 'none';
+        showSigningModal.value = true;
+        // The user's templates, the default one preselected. Without them
+        // the dialog shows no choice and the PDF has no template.
+        try {
+            const response = await fetch('/api/transcript-templates');
+            const templates = response.ok ? await response.json() : [];
+            if (Array.isArray(templates) && templates.length) {
+                signingTemplates.value = templates;
+                const preferred = templates.find(tmpl => tmpl.is_default);
+                signingTemplateId.value = preferred ? String(preferred.id) : 'none';
+            }
+        } catch (error) {
+            console.error('Error loading transcript templates for signing:', error);
+        }
+    };
+
+    // Start a signing process for the transcript as PDF (with the template
+    // chosen in the dialog, of the translation when it is shown) with the
+    // addresses entered.
+    const startSigningProcess = async () => {
+        if (!selectedRecording.value || signingInProgress.value) return;
+        const emails = parseSigningEmails(signingEmailsInput.value);
+        if (!emails.length || emails.length > MAX_SIGNERS || emails.some(e => !SIGNING_EMAIL_RE.test(e))) {
+            showToast(t('signing.invalidEmails', { max: MAX_SIGNERS }), 'fa-exclamation-circle');
+            return;
+        }
+        signingInProgress.value = true;
+        try {
+            const body = { emails };
+            if (viewingTranslation.value) body.translation = true;
+            if (signingTemplateId.value === 'none') {
+                body.raw = true;
+            } else {
+                body.template_id = Number(signingTemplateId.value);
+            }
+            const response = await fetch(`/recording/${selectedRecording.value.id}/sign`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken.value || document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                body: JSON.stringify(body)
+            });
+            let data = {};
+            try { data = await response.json(); } catch (e) { data = {}; }
+            if (!response.ok) {
+                showToast(data.error || t('signing.failed'), 'fa-exclamation-circle');
+                return;
+            }
+            showSigningModal.value = false;
+            showToast(t('signing.started', { count: emails.length }), 'fa-file-signature');
+        } catch (error) {
+            console.error('Error starting signing process:', error);
+            showToast(t('signing.failed'), 'fa-exclamation-circle');
+        } finally {
+            signingInProgress.value = false;
+        }
+    };
+
     // Show template selector modal (reuses the modal from downloadTranscript)
     const showTemplateSelector = async () => {
         // This calls the full downloadTranscript which shows the modal
@@ -2371,6 +2468,13 @@ export function useUI(state, utils, processedTranscription) {
         downloadTranscript,
         downloadWithDefaultTemplate,
         showTemplateSelector,
+        showSigningModal,
+        signingEmailsInput,
+        signingInProgress,
+        signingTemplates,
+        signingTemplateId,
+        openSigningModal,
+        startSigningProcess,
         // Participants modal
         openParticipantsModal,
         closeEditParticipantsModal,
