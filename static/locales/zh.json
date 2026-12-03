@@ -4390,7 +4390,6 @@
     "uploadedOn": "上传于 {{date}}"
   },
   "signing": {
-    "download": "下载",
     "emailsHint": "用逗号或换行分隔地址。将按给定顺序请求签名。",
     "emailsLabel": "签署人的电子邮件地址",
     "failed": "无法启动签署流程",

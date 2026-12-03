@@ -4390,7 +4390,6 @@
     "uploadedOn": "Subida {{date}}"
   },
   "signing": {
-    "download": "Descargar",
     "emailsHint": "Separa las direcciones con comas o saltos de línea. Las firmas se solicitan en el orden indicado.",
     "emailsLabel": "Correos electrónicos de los firmantes",
     "failed": "No se pudo iniciar el proceso de firma",

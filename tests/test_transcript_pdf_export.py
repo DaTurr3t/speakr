@@ -1,8 +1,9 @@
-"""PDF transcript download: ?format=pdf on /download/transcript, and raw=1.
+"""PDF transcript download (?format=pdf on /download/transcript, and raw=1)
+and the PDF sent for signing (POST /recording/<id>/sign).
 
 The PDF is rendered by src.services.document (fpdf2 with the DejaVu Sans fonts
-in static/fonts): render_turns_to_pdf for diarized transcripts, laid out as
-speaker turns, render_text_to_pdf for plain text. The text in a PDF is stored as
+in static/fonts): render_transcript_to_pdf for diarized transcripts, laid out
+as speaker turns, render_text_to_pdf for plain text. The text in a PDF is stored as
 subset glyph ids, so the tests read what the renderer was asked to write
 rather than parse the file.
 
@@ -24,8 +25,8 @@ from src.app import app, db
 from src.models import Recording, User
 from src.models.templates import TranscriptTemplate
 from src.services import document
-from src.services.document import render_text_to_pdf, render_turns_to_pdf
-from src.utils.transcript_render import speaker_turns
+from src.services.document import render_text_to_pdf, render_transcript_to_pdf
+from src.utils.transcript_render import BASIC_TEMPLATE_FORMAT, speaker_turns
 
 app.config["WTF_CSRF_ENABLED"] = False
 
@@ -140,9 +141,9 @@ def test_speaker_turns_drop_only_the_speaker_part_of_the_template():
     assert speaker_turns(TURN_SEGMENTS[:1], "{{text}}") == [("Alice", ["One."])]
 
 
-def test_render_turns_to_pdf_labels_each_speaker_change():
-    turns = [("Alice", ["One.", "Two."]), ("Bob", ["Three."]), ("Alice", ["Four."])]
-    pdf, written = _written(render_turns_to_pdf, "Meeting", turns, "Header line", with_style=True)
+def test_render_transcript_to_pdf_labels_each_speaker_change():
+    pdf, written = _written(render_transcript_to_pdf, "Meeting", TURN_SEGMENTS, "{{text}}", "Header line",
+                            with_style=True)
     assert pdf.startswith(b"%PDF-")
     texts = [text for text, _, _ in written]
     assert texts == ["Meeting", "Header line", "Alice", "One.\nTwo.", "Bob", "Three.", "Alice", "Four."]
@@ -157,33 +158,45 @@ def test_render_turns_to_pdf_labels_each_speaker_change():
     assert lines[0][1] == lines[1][1] and lines[0][1] not in (labels["Alice"][1], labels["Bob"][1])
 
 
-def test_render_turns_to_pdf_without_header_and_with_long_names():
-    turns = [("", ["x"]), ("A" * 300, ["y " * 10000])]
-    pdf, written = _written(render_turns_to_pdf, "", turns, None)
+def test_render_transcript_to_pdf_without_header_and_with_long_names():
+    segments = [{"speaker": "", "sentence": "x"}, {"speaker": "A" * 300, "sentence": "y " * 10000}]
+    pdf, written = _written(render_transcript_to_pdf, "", segments, "{{text}}", None)
     assert written[:3] == ["Transcript", "Unknown", "x"]
     assert len(re.findall(rb"/Type /Page\b", pdf)) > 1
+
+
+def test_render_transcript_to_pdf_writes_the_template_line_without_the_speaker():
+    pdf, written = _written(render_transcript_to_pdf, "Meeting", TURN_SEGMENTS,
+                            "[{{start_time}}] {{speaker}}: {{text}}", "Header line")
+    assert pdf.startswith(b"%PDF-")
+    assert written == ["Meeting", "Header line",
+                       "Alice", "[00:00:00] One.\n[00:00:01] Two.",
+                       "Bob", "[00:00:02] Three.",
+                       "Alice", "[00:00:03] Four."]
 
 
 # --------------------------------------------------------------------------- #
 # Download endpoint
 # --------------------------------------------------------------------------- #
 
+PARSED_SEGMENTS = json.loads(SEGMENTS)
+
+
 def test_pdf_download_of_a_diarized_transcript():
     with app.app_context():
         user = _mk_user()
         rec = _mk_recording(user, "Weekly Sync", SEGMENTS)
-        with patch("src.api.recordings.render_turns_to_pdf", wraps=render_turns_to_pdf) as render:
-            resp = _client(user).get(f"/recording/{rec.id}/download/transcript?format=pdf")
+        client = _client(user)
+        with patch("src.api.recordings.render_transcript_to_pdf", wraps=render_transcript_to_pdf) as render:
+            resp, written = _written(client.get, f"/recording/{rec.id}/download/transcript?format=pdf")
         assert resp.status_code == 200
         assert resp.headers["Content-Type"] == "application/pdf"
         assert resp.headers["Content-Disposition"] == 'attachment; filename="Weekly Sync_formatted.pdf"'
         assert resp.data.startswith(b"%PDF-")
-        # Without a template: the basic format minus its "[speaker]: " part,
-        # one label per speaker change
-        render.assert_called_once_with("Weekly Sync", [
-            ("Alice", ["Grüezi mitenand.", "Wie geht's?"]),
-            ("Unknown", ["No speaker here."]),
-        ], None)
+        # Without a template: the basic format, whose "[speaker]: " part the
+        # PDF drops, one label per speaker change
+        render.assert_called_once_with("Weekly Sync", PARSED_SEGMENTS, BASIC_TEMPLATE_FORMAT, None)
+        assert written == ["Weekly Sync", "Alice", "Grüezi mitenand.\nWie geht's?", "Unknown", "No speaker here."]
 
 
 def test_pdf_download_uses_the_chosen_template():
@@ -194,14 +207,12 @@ def test_pdf_download_uses_the_chosen_template():
         db.session.add(tmpl)
         db.session.commit()
         rec = _mk_recording(user, "Board", SEGMENTS)
-        with patch("src.api.recordings.render_turns_to_pdf", return_value=b"%PDF-stub") as render:
+        with patch("src.api.recordings.render_transcript_to_pdf", return_value=b"%PDF-stub") as render:
             resp = _client(user).get(f"/recording/{rec.id}/download/transcript?format=pdf&template_id={tmpl.id}")
         assert resp.status_code == 200
         assert resp.headers["Content-Disposition"] == 'attachment; filename="Board_Minutes.pdf"'
-        render.assert_called_once_with("Board", [
-            ("Alice", ["[00:00:00] Grüezi mitenand.", "[00:00:01] Wie geht's?"]),
-            ("Unknown", ["[00:00:02] No speaker here."]),
-        ], "Protokoll")
+        render.assert_called_once_with("Board", PARSED_SEGMENTS,
+                                       "[{{start_time}}] {{speaker|upper}} - {{text}}", "Protokoll")
 
 
 def test_pdf_download_of_a_plain_text_transcript_and_untitled_recording():
@@ -234,13 +245,11 @@ def test_raw_download_writes_speaker_and_text_without_a_template():
         db.session.commit()
         rec = _mk_recording(user, "Raw", SEGMENTS)
         client = _client(user)
-        with patch("src.api.recordings.render_turns_to_pdf", return_value=b"%PDF-stub") as render:
+        with patch("src.api.recordings.render_transcript_to_pdf", return_value=b"%PDF-stub") as render:
             resp = client.get(f"/recording/{rec.id}/download/transcript?format=pdf&raw=1")
         assert resp.headers["Content-Disposition"] == 'attachment; filename="Raw_raw.pdf"'
-        render.assert_called_once_with("Raw", [
-            ("Alice", ["Grüezi mitenand.", "Wie geht's?"]),
-            ("Unknown", ["No speaker here."]),
-        ], None)
+        # The default template is ignored
+        render.assert_called_once_with("Raw", PARSED_SEGMENTS, "{{text}}", None)
         # raw=1 is not limited to the PDF
         resp = client.get(f"/recording/{rec.id}/download/transcript?raw=1")
         assert resp.get_data(as_text=True) == (
@@ -252,7 +261,81 @@ def test_pdf_download_of_someone_elses_recording_is_refused():
     with app.app_context():
         owner, other = _mk_user(), _mk_user()
         rec = _mk_recording(owner, "Private", SEGMENTS)
-        with patch("src.api.recordings.render_turns_to_pdf") as render:
+        with patch("src.api.recordings.render_transcript_to_pdf") as render:
             resp = _client(other).get(f"/recording/{rec.id}/download/transcript?format=pdf")
         assert resp.status_code == 404
         render.assert_not_called()
+
+
+# --------------------------------------------------------------------------- #
+# Signing endpoint: the PDF handed to Certifaction
+# --------------------------------------------------------------------------- #
+
+SIGN_RESULT = {"signing_process_id": "sp-1", "request_urls": {"a@local.test": "https://sign/1"}}
+
+
+def _sign(client, rec, **body):
+    return client.post(f"/recording/{rec.id}/sign", json={"emails": ["a@local.test"], **body})
+
+
+def test_signing_pdf_uses_the_default_template():
+    with app.app_context():
+        user = _mk_user()
+        tmpl = TranscriptTemplate(user_id=user.id, name="Default", header="Protokoll",
+                                  template="[{{start_time}}] {{speaker}}: {{text}}", is_default=True)
+        db.session.add(tmpl)
+        db.session.commit()
+        rec = _mk_recording(user, "Board", SEGMENTS)
+        with patch("src.api.recordings.render_transcript_to_pdf", return_value=b"%PDF-stub") as render, \
+                patch("src.api.recordings.certifaction_sign", return_value=SIGN_RESULT) as sign:
+            resp = _sign(_client(user), rec)
+        assert resp.status_code == 200
+        assert resp.get_json()["signing_process_id"] == "sp-1"
+        render.assert_called_once_with("Board", PARSED_SEGMENTS,
+                                       "[{{start_time}}] {{speaker}}: {{text}}", "Protokoll")
+        sign.assert_called_once_with("Board", b"%PDF-stub", "Board.pdf", ["a@local.test"])
+
+
+def test_signing_pdf_with_the_chosen_template_raw_and_without_a_template():
+    with app.app_context():
+        user = _mk_user()
+        tmpl = TranscriptTemplate(user_id=user.id, name="Minutes", template="{{index}}. {{text}}")
+        db.session.add(tmpl)
+        db.session.commit()
+        rec = _mk_recording(user, "Sync", SEGMENTS)
+        client = _client(user)
+        cases = (
+            ({"template_id": tmpl.id}, "{{index}}. {{text}}"),
+            ({"template_id": tmpl.id, "raw": True}, "{{text}}"),
+            ({}, "{{text}}"),  # no default template
+        )
+        for body, line_format in cases:
+            with patch("src.api.recordings.render_transcript_to_pdf", return_value=b"%PDF-stub") as render, \
+                    patch("src.api.recordings.certifaction_sign", return_value=SIGN_RESULT):
+                resp = _sign(client, rec, **body)
+            assert resp.status_code == 200, body
+            render.assert_called_once_with("Sync", PARSED_SEGMENTS, line_format, None)
+
+
+def test_signing_pdf_of_a_plain_text_transcript():
+    with app.app_context():
+        user = _mk_user()
+        rec = _mk_recording(user, None, "Just some words.")
+        with patch("src.api.recordings.render_text_to_pdf", return_value=b"%PDF-stub") as render, \
+                patch("src.api.recordings.render_transcript_to_pdf") as turns, \
+                patch("src.api.recordings.certifaction_sign", return_value=SIGN_RESULT) as sign:
+            resp = _sign(_client(user), rec)
+        assert resp.status_code == 200
+        render.assert_called_once_with("Transcript", "Just some words.")
+        turns.assert_not_called()
+        sign.assert_called_once_with("Transcript", b"%PDF-stub", "Transcript.pdf", ["a@local.test"])
+
+
+def test_signing_someone_elses_recording_is_refused():
+    with app.app_context():
+        owner, other = _mk_user(), _mk_user()
+        rec = _mk_recording(owner, "Private", SEGMENTS)
+        with patch("src.api.recordings.certifaction_sign") as sign:
+            resp = _sign(_client(other), rec)
+        assert resp.status_code == 404
+        sign.assert_not_called()

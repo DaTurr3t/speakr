@@ -4390,7 +4390,6 @@
     "uploadedOn": "Hochgeladen {{date}}"
   },
   "signing": {
-    "download": "Herunterladen",
     "emailsHint": "Adressen durch Kommas oder Zeilenumbrüche trennen. Die Signaturen werden in der angegebenen Reihenfolge angefordert.",
     "emailsLabel": "E-Mail-Adressen der Unterzeichnenden",
     "failed": "Der Signaturprozess konnte nicht gestartet werden",

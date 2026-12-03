@@ -4390,7 +4390,6 @@
     "uploadedOn": "Importé {{date}}"
   },
   "signing": {
-    "download": "Télécharger",
     "emailsHint": "Séparez les adresses par des virgules ou des retours à la ligne. Les signatures sont demandées dans l'ordre indiqué.",
     "emailsLabel": "Adresses e-mail des signataires",
     "failed": "Impossible de lancer le processus de signature",

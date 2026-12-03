@@ -30,6 +30,8 @@ from src.utils.assistant_limits import checked_history, checked_question, histor
 from werkzeug.exceptions import HTTPException
 from src.config.app_config import USE_NEW_TRANSCRIPTION_ARCHITECTURE
 
+from src.services.certifaction import CertifactionError, start_signing_process as certifaction_sign
+
 
 # Model validation + the full default-resolution chain now live in one shared
 # module so every ingestion path (upload, reprocess, merge, stitch, share,
@@ -40,7 +42,7 @@ from src.services.transcription_defaults import (
 )
 from src.utils.dates import filter_day, filter_year_ok, to_utc_naive
 from src.utils.log_filters import loggable_error, loggable_locator
-from src.utils.transcript_render import BASIC_TEMPLATE_FORMAT, parse_segments, render_segments, speaker_turns
+from src.utils.transcript_render import BASIC_TEMPLATE_FORMAT, parse_segments, render_segments
 from src.services.speaker import (
     update_speaker_usage, apply_speaker_map, participants_from_segments, update_voice_profiles,
 )
@@ -49,7 +51,7 @@ from src.services.speaker import (
 from src.services.document import (
     absolutize_markdown_links, add_document_header, append_conversation_turn,
     PDF_MIMETYPE, docx_attachment_response, link_base_url, markdown_attachment_response,
-    new_document, process_markdown_to_docx, render_text_to_pdf, render_turns_to_pdf,
+    new_document, process_markdown_to_docx, render_text_to_pdf, render_transcript_to_pdf,
 )
 from src.services.llm import call_chat_completion, get_chat_config, process_streaming_with_thinking, TokenBudgetExceeded
 from src.services.embeddings import process_recording_chunks
@@ -208,8 +210,8 @@ def download_transcript_with_template(recording_id):
                 line_format, header = template.template, template.header
             else:
                 line_format, header = BASIC_TEMPLATE_FORMAT, None
-            response = make_response(render_turns_to_pdf(
-                recording.title or 'Transcript', speaker_turns(segments, line_format), header))
+            response = make_response(render_transcript_to_pdf(
+                recording.title or 'Transcript', segments, line_format, header))
             ext = 'pdf'
             content_type = PDF_MIMETYPE
         elif output_format == 'pdf':
@@ -264,26 +266,12 @@ MAX_SIGNERS = 20
 _SIGNER_EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 
-def _transcript_pdf(recording, source_transcription, template, raw):
-    """The transcript as PDF bytes, laid out as in the PDF download."""
-    title = recording.title or 'Transcript'
-    segments = parse_segments(source_transcription)
-    if segments is None:
-        return render_text_to_pdf(title, source_transcription)
-    if raw:
-        line_format, header = '{{text}}', None
-    elif template:
-        line_format, header = template.template, template.header
-    else:
-        line_format, header = BASIC_TEMPLATE_FORMAT, None
-    return render_turns_to_pdf(title, speaker_turns(segments, line_format), header)
-
-
 @recordings_bp.route('/recording/<int:recording_id>/sign', methods=['POST'])
 @login_required
 @audit.access('recording.downloaded', details={'part': 'transcript', 'format': 'pdf'})
 def start_signing_process(recording_id):
-    """Start a Certifaction signing process for the transcript as PDF.
+    """
+    Start a Certifaction signing process for the transcript as PDF.
 
     JSON body:
         emails       list of email addresses to request signatures from, in signing order (required)
@@ -294,8 +282,8 @@ def start_signing_process(recording_id):
     Creates an empty signing process, uploads the PDF with the request for the
     first address and attaches a request for each further address.
     """
-    from src.services.certifaction import CertifactionError, start_signing_process as certifaction_sign
 
+    # read JSON body of request
     data, error = json_object_body()
     if error:
         return error
@@ -306,23 +294,32 @@ def start_signing_process(recording_id):
     emails = data.get('emails')
     if not isinstance(emails, list) or not emails or len(emails) > MAX_SIGNERS:
         return jsonify(api_error('signing_emails_invalid', max=MAX_SIGNERS)), 400
-    cleaned = []
+
+    # Array for cleaned addresses. Needed to keep order
+    cleaned_mails = []
+    # Set to avoid multiple occurrences of the same address
+    seen_mails = set()
+
     for email in emails:
         if not isinstance(email, str) or not _SIGNER_EMAIL_RE.match(email.strip()):
             return jsonify(api_error('signing_emails_invalid', max=MAX_SIGNERS)), 400
         email = email.strip()
-        if email.lower() not in (e.lower() for e in cleaned):
-            cleaned.append(email)
+        if email.lower() not in seen_mails:
+            seen_mails.add(email.lower())
+            cleaned_mails.append(email)
 
+    # Get ID of speaker segment format template from request body
     template_id = data.get('template_id')
     if template_id is not None and not is_db_id(template_id):
         return jsonify(api_error('invalid_integer_value')), 400
 
     try:
+        # Get transcription from DB
         recording = db.session.get(Recording, recording_id)
         if not recording or not has_recording_access(recording, current_user):
             return jsonify(api_error('recording_not_found')), 404
 
+        # Get content of transcription or its translation, if requested
         source_transcription = recording.transcription
         if flags.get('translation') and recording.transcription_translation:
             source_transcription = recording.transcription_translation
@@ -330,20 +327,38 @@ def start_signing_process(recording_id):
             return jsonify(api_error('no_transcription_for_recording')), 400
 
         if template_id is not None:
+            # Get a specific template, if requested
             template = TranscriptTemplate.query.filter_by(id=template_id, user_id=current_user.id).first()
         else:
+            # Otherwise use default template
             template = TranscriptTemplate.query.filter_by(user_id=current_user.id, is_default=True).first()
 
-        pdf_bytes = _transcript_pdf(recording, source_transcription, template, flags.get('raw', False))
+        # Set title of transcript
+        title = recording.title or 'Transcript'
+
+        # Parse speaker segments
+        segments = parse_segments(source_transcription)
+
+        if segments is None:
+            # If there are no speaker segments (i.e., no diarization) just render the PDF with the transcript text
+            pdf_bytes = render_text_to_pdf(title, source_transcription)
+        else:
+            if template and not flags.get('raw'):
+                line_format, header = template.template, template.header
+            else:
+                line_format, header = '{{text}}', None
+
+            # build PDF and return bytes
+            pdf_bytes = render_transcript_to_pdf(title, segments, line_format, header)
     except Exception as e:
         current_app.logger.error(f"Error generating transcript PDF for signing: {e}")
         return jsonify(api_error('transcript_download_failed')), 500
 
-    title = recording.title or 'Transcript'
     filename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', f'{title}.pdf')
     filename = re.sub(r'\s+', ' ', filename).strip() or f'transcript-{recording_id}.pdf'
     try:
-        result = certifaction_sign(title, pdf_bytes, filename, cleaned)
+        # Create signing process and request signatures
+        result = certifaction_sign(title, pdf_bytes, filename, cleaned_mails)
     except CertifactionError as e:
         current_app.logger.error(f"Certifaction signing process for recording {recording_id} failed: {e}")
         return jsonify(api_error('signing_failed')), 502

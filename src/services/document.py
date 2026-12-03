@@ -18,6 +18,8 @@ from docx.text.run import Run
 from flask import current_app, make_response, request, send_file
 from fpdf import FPDF
 
+from src.utils.transcript_render import speaker_turns
+
 DOCX_MIMETYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 PDF_MIMETYPE = 'application/pdf'
 
@@ -58,9 +60,6 @@ def _new_pdf(title):
     pdf.set_title(title)
     pdf.set_creator('Speakr')
     pdf.add_page()
-    # new_x/new_y return to the left margin below each block; fpdf2's default
-    # leaves x at the right margin, where the next full-width cell has no room.
-    # Left-aligned: fpdf2 justifies by default, which stretches short lines.
     pdf.set_font(_PDF_FONT_FAMILY, 'B', 16)
     pdf.multi_cell(0, 9, title, align='L', new_x='LMARGIN', new_y='NEXT')
     pdf.ln(4)
@@ -90,13 +89,14 @@ def render_text_to_pdf(title, body):
     return _pdf_output(pdf)
 
 
-def render_turns_to_pdf(title, turns, header=None):
+def render_transcript_to_pdf(title, segments, line_format, header=None):
     """An A4 PDF of a diarized transcript under a bold title, as bytes.
 
-    turns is a list of (speaker, lines) as from speaker_turns(): each turn
-    starts with the speaker's name as a colored label, followed by its lines,
-    so the name only appears where the speaker changes. A non-empty header
-    comes between the title and the first turn."""
+    The optional header comes first. Then each speaker turn: the speaker as a colored label,
+    followed by one line per segment, rendered with line_format minus its speaker part.
+    """
+    grouped_speaker_turns = speaker_turns(segments, line_format)
+
     pdf = _new_pdf(title)
     header = _pdf_text(header).rstrip('\n')
     if header.strip():
@@ -104,7 +104,7 @@ def render_turns_to_pdf(title, turns, header=None):
         pdf.multi_cell(0, 5, header, align='L', new_x='LMARGIN', new_y='NEXT')
         pdf.ln(4)
     colors = {}
-    for number, (speaker, lines) in enumerate(turns):
+    for number, (speaker, lines) in enumerate(grouped_speaker_turns):
         speaker = _pdf_text(speaker).replace('\n', ' ').strip() or 'Unknown'
         background, text_color = colors.setdefault(
             speaker, _PDF_SPEAKER_COLORS[len(colors) % len(_PDF_SPEAKER_COLORS)])
@@ -642,18 +642,3 @@ def process_markdown_to_docx(doc, content, base_url=None):
             spacing = following.get_or_add_pPr().get_or_add_spacing()
             if spacing.before is None:
                 spacing.before = Pt(8)
-
-# --- Database Models ---
-# --- Database Models ---
-# Models have been extracted to src/models/ and imported at the top of this file
-
-# --- Forms for Authentication ---
-# --- Custom Password Validator ---
-# password_check utility has been extracted to src/utils/security.py
-
-
-# --- Blueprint Registration ---
-# Import and register all blueprints for modular route organization
-
-
-

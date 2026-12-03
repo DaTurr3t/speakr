@@ -1,21 +1,14 @@
 """
-Client for the Certifaction local API server (signature orchestration).
+Client for the Certifaction local API server.
 
-The Certifaction server runs as its own container next to Speakr and relays
-requests to the Certifaction cloud. Starting a signing process takes three
-kinds of calls (see concept/notes/signature-integration.md):
+The Certifaction server runs as its own container next to Speakr and relays requests to the Certifaction cloud. Starting
+a signing process takes three steps:
 
-1. POST /signing-process/create     -> id of a new, empty signing process
-2. POST /request/create (PDF body)  -> URL of the uploaded document's request,
-   for the first signer
-3. POST /request/create (files=URL) -> one further request per other signer,
-   attached to the same process and document
+1. Create an empty signing process: POST <CERTIFACTION_URL>/signing-process/create -> returns ID of the signing process
+2. Attach the first signature request and PDF to signing process using ID returned in the last step: POST <CERTIFACTION_URL>/request/create -> returns URL to the uploaded document
+3. Attach all further signature requests to signing process using signing process ID and file URL: POST <CERTIFACTION_URL>/request/create
 
-Configuration (environment):
-    CERTIFACTION_URL      base URL of the server, default http://certifaction:8082
-    CERTIFACTION_API_KEY  API key sent as the Authorization header (optional when
-                          the server was started with --api-key)
-    CERTIFACTION_TIMEOUT  seconds per HTTP call, default 60
+If the "send-email" query parameter is set on these requests, affected parties are informed by email from Certifaction
 """
 
 import json
@@ -28,11 +21,19 @@ class CertifactionError(Exception):
     """A call to the Certifaction server failed or answered unexpectedly."""
 
 
-def _base_url():
-    return os.environ.get('CERTIFACTION_URL', 'http://certifaction:8082').rstrip('/')
+# Base URL of the Certifaction server; http://certifaction:8082 if CERTIFACTION_URL isn't set
+BASE_URL = os.environ.get('CERTIFACTION_URL', 'http://certifaction:8082').rstrip('/')
+
+
+# Seconds per HTTP call to Certifaction: CERTIFACTION_TIMEOUT, or 60 if unset or not a number
+try:
+    TIMEOUT = float(os.environ.get('CERTIFACTION_TIMEOUT', '60'))
+except ValueError:
+    TIMEOUT = 60.0
 
 
 def _headers(extra=None):
+    """Headers for a POST to Certifaction: JSON answers, the API key if set, plus `extra`."""
     headers = {'Accept': 'application/json'}
     api_key = os.environ.get('CERTIFACTION_API_KEY')
     if api_key:
@@ -42,18 +43,11 @@ def _headers(extra=None):
     return headers
 
 
-def _timeout():
-    try:
-        return float(os.environ.get('CERTIFACTION_TIMEOUT', '60'))
-    except ValueError:
-        return 60.0
-
-
 def _value(response, *keys):
     """The plain value of a Certifaction answer.
 
-    The server answers some calls with a bare string (an id or a URL) and
-    may wrap it as JSON; a JSON object is searched for the first of `keys`.
+    The server answers some calls with a bare string (an id or a URL) and may wrap it as JSON;
+    a JSON object is searched for the first of `keys`.
     """
     text = response.text.strip()
     try:
@@ -73,8 +67,9 @@ def _value(response, *keys):
 
 
 def _post(client, path, **kwargs):
+    """POST to `path` on the Certifaction server; network errors and HTTP errors raise CertifactionError."""
     try:
-        response = client.post(f'{_base_url()}{path}', **kwargs)
+        response = client.post(f'{BASE_URL}{path}', **kwargs)
     except httpx.HTTPError as exc:
         raise CertifactionError(f'{path}: {type(exc).__name__}: {exc}') from exc
     if response.status_code >= 400:
@@ -83,19 +78,18 @@ def _post(client, path, **kwargs):
 
 
 def start_signing_process(name, pdf_bytes, filename, emails, send_email=True):
-    """Create a signing process for one PDF and request a signature from each email.
+    """Create a signing process for one PDF and request a signature from each passed email.
 
-    The first email's request uploads the PDF; the others reference the
-    document by the URL that request returned. Signers sign in the order given.
+    The first email's request uploads the PDF; the others reference the document by the URL that
+    request returned. Signers sign in the order given.
 
     Returns {'signing_process_id': str, 'request_urls': {email: url}}.
-    Raises CertifactionError on any failure.
     """
     if not emails:
         raise ValueError('at least one email is required')
 
     request_urls = {}
-    with httpx.Client(timeout=_timeout()) as client:
+    with httpx.Client(timeout=TIMEOUT) as client:
         # 1. Empty signing process
         response = _post(client, '/signing-process/create',
                          headers=_headers({'Content-Type': 'application/json'}),

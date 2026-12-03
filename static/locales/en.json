@@ -4390,7 +4390,6 @@
     "uploadedOn": "Uploaded {{date}}"
   },
   "signing": {
-    "download": "Download",
     "emailsHint": "Separate addresses with commas or line breaks. Signatures are requested in the order given.",
     "emailsLabel": "Email addresses of the signers",
     "failed": "Couldn't start the signing process",

@@ -83,32 +83,23 @@
                                     :class="['px-2.5 py-1 text-xs transition-colors border-l border-[var(--border-primary)]', transcriptDownloadFormat === 'pdf' ? 'bg-[var(--bg-button)] text-[var(--text-button)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]']">PDF</button>
                         </div>
                     </div>
-                    <!-- PDF: plain download, or start a Certifaction signing process -->
-                    <template v-if="transcriptDownloadFormat === 'pdf'">
-                        <button @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
-                                data-download-pdf
-                                class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2">
-                            <i class="fas fa-download text-[var(--text-accent)] text-[10px]"></i>
-                            <span v-text="t('signing.download')" data-i18n="signing.download"></span>
-                        </button>
-                        <button @click="openSigningModal(); showDownloadMenu = false"
-                                data-start-signing
-                                class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2 border-t border-[var(--border-primary)]">
-                            <i class="fas fa-file-signature text-[var(--text-accent)] text-[10px]"></i>
-                            <span v-text="t('signing.startProcess')" data-i18n="signing.startProcess"></span>
-                        </button>
-                    </template>
-                    <button v-else
-                            @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
+                    <button @click="downloadWithDefaultTemplate(); showDownloadMenu = false"
                             class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2">
                         <i class="fas fa-star text-[var(--text-accent)] text-[10px]"></i>
                         <span v-text="t('transcriptTemplates.downloadDefault')" data-i18n="transcriptTemplates.downloadDefault"></span>
                     </button>
-                    <button v-if="transcriptDownloadFormat !== 'pdf'"
-                            @click="showTemplateSelector(); showDownloadMenu = false"
+                    <button @click="showTemplateSelector(); showDownloadMenu = false"
                             class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2 border-t border-[var(--border-primary)]">
                         <i class="fas fa-list text-[var(--text-muted)] text-[10px]"></i>
                         <span v-text="t('transcriptTemplates.chooseTemplate')" data-i18n="transcriptTemplates.chooseTemplate"></span>
+                    </button>
+                    <!-- PDF only: send the transcript PDF for signing through Certifaction -->
+                    <button v-if="transcriptDownloadFormat === 'pdf'"
+                            @click="openSigningModal(); showDownloadMenu = false"
+                            data-start-signing
+                            class="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-tertiary)] transition-colors flex items-center gap-2 border-t border-[var(--border-primary)]">
+                        <i class="fas fa-file-signature text-[var(--text-accent)] text-[10px]"></i>
+                        <span v-text="t('signing.startProcess')" data-i18n="signing.startProcess"></span>
                     </button>
                 </div>
             </div>
