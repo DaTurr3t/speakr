@@ -3848,6 +3848,8 @@
       "share_with_self": "Impossible de partager un enregistrement avec vous-même",
       "shares_view_denied": "Vous n'avez pas l'autorisation de voir les partages de cet enregistrement",
       "sharing_https_required": "Le partage ne fonctionne qu'en HTTPS.",
+      "signing_emails_invalid": "Saisissez entre 1 et {{max}} adresses e-mail valides",
+      "signing_failed": "Impossible de lancer le processus de signature",
       "slice_reassembly_failed": "Le serveur n'a pas pu réassembler les tranches téléversées",
       "slice_size_mismatch": "Les tranches téléversées ne correspondent pas à la taille de fichier déclarée",
       "snippet_extraction_failed": "Impossible d'extraire l'extrait audio",
@@ -4386,6 +4388,18 @@
     "uploaded": "importé {{date}}",
     "uploadedLabel": "Importé",
     "uploadedOn": "Importé {{date}}"
+  },
+  "signing": {
+    "emailsHint": "Séparez les adresses par des virgules ou des retours à la ligne. Les signatures sont demandées dans l'ordre indiqué.",
+    "emailsLabel": "Adresses e-mail des signataires",
+    "failed": "Impossible de lancer le processus de signature",
+    "invalidEmails": "Saisissez entre 1 et {{max}} adresses e-mail valides",
+    "noTemplate": "Sans modèle",
+    "start": "Lancer",
+    "startProcess": "Lancer le processus de signature",
+    "started": "Processus de signature lancé : {{count}} demande(s) de signature envoyée(s)",
+    "templateLabel": "Modèle",
+    "title": "Lancer le processus de signature"
   },
   "signOut": {
     "localCopiesTitle": "Supprimer les copies de ce navigateur ?",
