@@ -27,8 +27,8 @@ BASE_URL = os.environ.get('CERTIFACTION_URL', 'http://certifaction:8082').rstrip
 
 # Seconds per HTTP call to Certifaction: CERTIFACTION_TIMEOUT, or 60 if unset or not a number
 try:
-    TIMEOUT = float(os.environ.get('CERTIFACTION_TIMEOUT', '60'))
-except ValueError:
+    TIMEOUT = float(os.environ.get('CERTIFACTION_TIMEOUT'))
+except ValueError, TypeError:
     TIMEOUT = 60.0
 
 
@@ -82,8 +82,6 @@ def start_signing_process(name, pdf_bytes, filename, emails, send_email=True):
 
     The first email's request uploads the PDF; the others reference the document by the URL that
     request returned. Signers sign in the order given.
-
-    Returns {'signing_process_id': str, 'request_urls': {email: url}}.
     """
     if not emails:
         raise ValueError('at least one email is required')

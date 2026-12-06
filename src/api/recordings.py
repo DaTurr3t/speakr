@@ -295,17 +295,14 @@ def start_signing_process(recording_id):
     if not isinstance(emails, list) or not emails or len(emails) > MAX_SIGNERS:
         return jsonify(api_error('signing_emails_invalid', max=MAX_SIGNERS)), 400
 
-    # Array for cleaned addresses. Needed to keep order
+    # Array for cleaned addresses.
     cleaned_mails = []
-    # Set to avoid multiple occurrences of the same address
-    seen_mails = set()
 
     for email in emails:
         if not isinstance(email, str) or not _SIGNER_EMAIL_RE.match(email.strip()):
             return jsonify(api_error('signing_emails_invalid', max=MAX_SIGNERS)), 400
-        email = email.strip()
-        if email.lower() not in seen_mails:
-            seen_mails.add(email.lower())
+        email = email.strip().lower()
+        if email not in cleaned_mails:
             cleaned_mails.append(email)
 
     # Get ID of speaker segment format template from request body
