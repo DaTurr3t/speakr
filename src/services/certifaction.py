@@ -28,7 +28,7 @@ BASE_URL = os.environ.get('CERTIFACTION_URL', 'http://certifaction:8082').rstrip
 # Seconds per HTTP call to Certifaction: CERTIFACTION_TIMEOUT, or 60 if unset or not a number
 try:
     TIMEOUT = float(os.environ.get('CERTIFACTION_TIMEOUT'))
-except ValueError, TypeError:
+except (ValueError, TypeError):
     TIMEOUT = 60.0
 
 
