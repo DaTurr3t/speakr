@@ -331,7 +331,9 @@ def get_config():
 
         # The "Audio removed" filter matters when retention removes audio, or
         # when the user can remove audio by hand (same right as deleting).
-        enable_audio_removed_filter = (_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only') or can_delete
+        from src.services.retention import delete_audio_after_transcription_enabled
+        enable_audio_removed_filter = ((_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only')
+                                       or delete_audio_after_transcription_enabled() or can_delete)
 
         # Get connector capabilities (new architecture)
         # Defaults to USE_ASR_ENDPOINT for backwards compatibility

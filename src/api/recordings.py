@@ -1359,7 +1359,10 @@ def index(recording_id=None, label_name=None):
 
     # The "Audio removed" filter matters when retention removes audio; users
     # who can delete recordings can also remove audio by hand.
-    enable_audio_removed_filter = (_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only') or _self.USERS_CAN_DELETE or current_user.is_admin
+    from src.services.retention import delete_audio_after_transcription_enabled
+    enable_audio_removed_filter = ((_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only')
+                                   or delete_audio_after_transcription_enabled()
+                                   or _self.USERS_CAN_DELETE or current_user.is_admin)
 
     # Get connector capabilities (new architecture)
     # Defaults to USE_ASR_ENDPOINT for backwards compatibility

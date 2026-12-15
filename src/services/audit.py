@@ -166,6 +166,7 @@ SETTING_VALUE_KEYS = frozenset({
     'allow_registration', 'users_can_delete', 'enable_public_sharing', 'enable_internal_sharing',
     'show_usernames_in_ui', 'user_search_scope', 'enable_incognito_mode', 'incognito_mode_default',
     'incognito_temp_max_age_hours', 'enable_auto_deletion', 'global_retention_days', 'deletion_mode',
+    'delete_audio_after_transcription',
     'recording_tombstone_days', 'webhook_delivery_retention_days', 'webhook_omit_titles',
     'auto_export_delete_with_recording', 'video_retention', 'video_passthrough_asr', 'asr_async_jobs',
     'max_concurrent_uploads', 'enable_email_verification', 'require_email_verification',

@@ -247,6 +247,59 @@ def remove_recording_audio(recording, reason='user'):
     return deleted
 
 
+# Job types whose end means the recording's audio has been transcribed. A
+# stitch or merge job builds the audio and queues one of these, so it is not
+# listed here.
+TRANSCRIPTION_JOB_TYPES = ('transcribe', 'reprocess_transcription')
+
+
+def delete_audio_after_transcription_enabled():
+    """The delete_audio_after_transcription system setting
+    (DELETE_AUDIO_AFTER_TRANSCRIPTION in .env)."""
+    from src.models import SystemSetting
+    from src.utils.system_settings import ENV_BACKED_SETTINGS, env_fallback
+    env_var, default = ENV_BACKED_SETTINGS['delete_audio_after_transcription'][:2]
+    return bool(SystemSetting.get_setting('delete_audio_after_transcription', env_fallback(env_var, default)))
+
+
+def discard_audio_after_transcription(recording_id, job_type, reason='transcription_ended'):
+    """Delete the recording's media once its transcription job has ended.
+
+    Called by the job queue when a transcription job completes, and when it
+    fails for good (no retry is left). With the setting off, or for any other
+    job type, nothing happens. The transcript, summary and notes stay; the
+    recording shows as "Audio deleted", as after the manual action.
+
+    Meant for deployments that keep the uploads folder in memory (tmpfs) and
+    must not keep audio longer than needed for the transcription. A retry of
+    the job still finds the file: it is only removed when no attempt is left.
+
+    Returns True when the media was removed. Never raises: the job that
+    calls this has already ended.
+    """
+    if job_type not in TRANSCRIPTION_JOB_TYPES:
+        return False
+    try:
+        if not delete_audio_after_transcription_enabled():
+            return False
+        recording = db.session.get(Recording, recording_id)
+        if recording is None or recording.audio_deleted_at is not None or not recording.audio_path:
+            return False
+        remove_recording_audio(recording, reason=reason)
+        current_app.logger.info(
+            f"Audio of recording {recording_id} deleted after its {job_type} job ended ({reason})")
+        return True
+    except Exception as e:
+        current_app.logger.error(
+            f"Could not delete the audio of recording {recording_id} after its {job_type} job: {e}",
+            exc_info=True)
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        return False
+
+
 # Hot-applied System Settings (high priority) with environment fallback.
 from src.utils.system_settings import apply_hot_settings
 _SYSTEM_SETTING_MAP = {
