@@ -10,8 +10,8 @@ from src.models import Recording
 from src.services.storage import get_storage_service
 from src.utils.localization import api_error
 from src.utils.log_filters import loggable_locator
-
-
+from src.models import SystemSetting
+from src.utils.system_settings import ENV_BACKED_SETTINGS, env_fallback
 
 
 def tag_binds_retention(recording, tag):
@@ -256,8 +256,6 @@ TRANSCRIPTION_JOB_TYPES = ('transcribe', 'reprocess_transcription')
 def delete_audio_after_transcription_enabled():
     """The delete_audio_after_transcription system setting
     (DELETE_AUDIO_AFTER_TRANSCRIPTION in .env)."""
-    from src.models import SystemSetting
-    from src.utils.system_settings import ENV_BACKED_SETTINGS, env_fallback
     env_var, default = ENV_BACKED_SETTINGS['delete_audio_after_transcription'][:2]
     return bool(SystemSetting.get_setting('delete_audio_after_transcription', env_fallback(env_var, default)))
 
@@ -265,8 +263,7 @@ def delete_audio_after_transcription_enabled():
 def discard_audio_after_transcription(recording_id, job_type, reason='transcription_ended'):
     """Delete the recording's media once its transcription job has ended.
 
-    Called by the job queue when a transcription job completes, and when it
-    fails for good (no retry is left). With the setting off, or for any other
+    Called by the job queue when a transcription job completes. With the setting off, or for any other
     job type, nothing happens. The transcript, summary and notes stay; the
     recording shows as "Audio deleted", as after the manual action.
 

@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 from src.services.error_classification import is_permanent_error, SummaryStepFailed
 from src.utils.error_text import describe_error, log_failure, user_error_text
+from src.services.retention import discard_audio_after_transcription
 
 # Configuration
 TRANSCRIPTION_WORKERS = int(os.environ.get('JOB_QUEUE_WORKERS', '2'))
@@ -554,7 +555,6 @@ class FairJobQueue:
                 # With DELETE_AUDIO_AFTER_TRANSCRIPTION on, the audio is not
                 # kept once the transcription has ended (a summary, title or
                 # translation that follows reads the transcript only).
-                from src.services.retention import discard_audio_after_transcription
                 discard_audio_after_transcription(recording_id, job_type)
 
                 # Webhook fan-out (#275). One emit per job-type completion;
@@ -761,7 +761,6 @@ class FairJobQueue:
                 if failed_for_good:
                     # No attempt is left: with DELETE_AUDIO_AFTER_TRANSCRIPTION
                     # on, the audio is not kept for a later reprocess either.
-                    from src.services.retention import discard_audio_after_transcription
                     discard_audio_after_transcription(recording_id, job_type, reason='transcription_failed')
 
                 if notify_failure and auto_summary:
