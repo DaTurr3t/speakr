@@ -97,7 +97,7 @@ ENV_BACKED_SETTINGS: Dict[str, Tuple[str, Any, str, str]] = {
     'enable_auto_deletion': ('ENABLE_AUTO_DELETION', False, 'boolean', 'Master switch for automatic deletion of old recordings.'),
     'global_retention_days': ('GLOBAL_RETENTION_DAYS', 0, 'integer', 'Number of days to retain recordings globally. 0 disables auto-deletion.'),
     'deletion_mode': ('DELETION_MODE', 'full_recording', 'string', 'Deletion mode: audio_only or full_recording.'),
-    'delete_audio_after_transcription': ('DELETE_AUDIO_AFTER_TRANSCRIPTION', False, 'boolean', 'Whether the media file of a recording is deleted as soon as its transcription has ended, successfully or with a final failure. The transcript, summary and notes are kept.'),
+    'delete_audio_after_transcription': ('DELETE_AUDIO_AFTER_TRANSCRIPTION', True, 'boolean', 'Whether the media file of a recording is deleted as soon as its transcription has ended, successfully or with a final failure. The transcript, summary and notes are kept.'),
     'recording_tombstone_days': ('RECORDING_TOMBSTONE_DAYS', 90, 'integer', 'Days to keep changes-feed tombstones.'),
     'webhook_delivery_retention_days': ('WEBHOOK_DELIVERY_RETENTION_DAYS', 30, 'integer', 'Days to keep webhook delivery records (with their payloads) after they were created. 0 keeps them without limit.'),
     'webhook_omit_titles': ('WEBHOOK_OMIT_TITLES', False, 'boolean', 'Whether the recording title and the original filename are left out of webhook payloads.'),
