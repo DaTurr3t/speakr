@@ -31,7 +31,7 @@ from werkzeug.exceptions import HTTPException
 from src.config.app_config import USE_NEW_TRANSCRIPTION_ARCHITECTURE
 
 from src.services.certifaction import CertifactionError, start_signing_process as certifaction_sign
-
+from src.services.retention import delete_audio_after_transcription_enabled
 
 # Model validation + the full default-resolution chain live in
 # src.services.transcription_defaults. Re-exported here for tests that import
@@ -1359,7 +1359,9 @@ def index(recording_id=None, label_name=None):
 
     # The "Audio removed" filter matters when retention removes audio; users
     # who can delete recordings can also remove audio by hand.
-    enable_audio_removed_filter = (_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only') or _self.USERS_CAN_DELETE or current_user.is_admin
+    enable_audio_removed_filter = ((_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only')
+                                   or delete_audio_after_transcription_enabled()
+                                   or _self.USERS_CAN_DELETE or current_user.is_admin)
 
     # Get connector capabilities (new architecture)
     # Defaults to USE_ASR_ENDPOINT for backwards compatibility

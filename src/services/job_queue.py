@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 from src.services.error_classification import is_permanent_error, SummaryStepFailed
 from src.utils.error_text import describe_error, log_failure, user_error_text
+from src.services.retention import discard_audio_after_transcription
 
 # Configuration
 TRANSCRIPTION_WORKERS = int(os.environ.get('JOB_QUEUE_WORKERS', '2'))
@@ -551,6 +552,11 @@ class FairJobQueue:
                 db.session.commit()
                 logger.info(f"Job {job_id} completed successfully")
 
+                # With DELETE_AUDIO_AFTER_TRANSCRIPTION on, the audio is not
+                # kept once the transcription has ended (a summary, title or
+                # translation that follows reads the transcript only).
+                discard_audio_after_transcription(recording_id, job_type)
+
                 # Webhook fan-out (#275). One emit per job-type completion;
                 # subscribers map these to user-visible lifecycle events.
                 # Best-effort: if the webhook subsystem throws, the job is
@@ -669,6 +675,7 @@ class FairJobQueue:
                 # while this runs, and its jobs with it: the commit then
                 # finds no row to update (#681).
                 notify_failure = False
+                failed_for_good = False
                 auto_summary = is_auto_summary(job_type, params if isinstance(locals().get('params'), dict) else {})
                 try:
                     job = own_job()
@@ -689,6 +696,7 @@ class FairJobQueue:
                                 if recording:
                                     recording.status = 'SUMMARIZING'
                         else:
+                            failed_for_good = True
                             job.status = 'failed'
                             job.completed_at = datetime.utcnow()
                             job.restore_state = None
@@ -749,6 +757,11 @@ class FairJobQueue:
                 except _ROW_GONE:
                     self._row_gone_while_storing(job_id, recording_id)
                     return
+
+                if failed_for_good:
+                    # No attempt is left: with DELETE_AUDIO_AFTER_TRANSCRIPTION
+                    # on, the audio is not kept for a later reprocess either.
+                    discard_audio_after_transcription(recording_id, job_type, reason='transcription_failed')
 
                 if notify_failure and auto_summary:
                     self._finish_auto_summary(recording_id)

@@ -19,6 +19,7 @@ from src.config.app_config import ASR_BASE_URL, USE_NEW_TRANSCRIPTION_ARCHITECTU
 from src.services.token_tracking import token_tracker
 from src.services.transcription import TranscriptionCapability
 from src.utils.request_body import json_object_body
+from src.services.retention import delete_audio_after_transcription_enabled
 
 # Create blueprint
 system_bp = Blueprint('system', __name__)
@@ -331,7 +332,8 @@ def get_config():
 
         # The "Audio removed" filter matters when retention removes audio, or
         # when the user can remove audio by hand (same right as deleting).
-        enable_audio_removed_filter = (_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only') or can_delete
+        enable_audio_removed_filter = ((_self.ENABLE_AUTO_DELETION and _self.DELETION_MODE == 'audio_only')
+                                       or delete_audio_after_transcription_enabled() or can_delete)
 
         # Get connector capabilities (new architecture)
         # Defaults to USE_ASR_ENDPOINT for backwards compatibility
